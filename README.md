@@ -627,3 +627,6 @@ make compile8266  # то же под ESP8266 + проверка хранилищ
 ## Лицензия
 
 MIT — см. [LICENSE](LICENSE).
+
+
+Локальные изменения и границы проверки: [APK insights](docs/APK-INSIGHTS.md).
