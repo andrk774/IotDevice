@@ -64,7 +64,15 @@ IotProperty& IotProperty::persist() {
 bool IotProperty::worthSending() const {
   if (_deadband < 0 || !_hasSent) return true;
   if (_value == _sent) return false;
-  if (_spec.type == iot::PropType::Integer || _spec.type == iot::PropType::Float) {
+  if (_spec.type == iot::PropType::Integer) {
+    // Сравниваем до преобразования в double. Беззнаковая разность точна и для LLONG_MIN..LLONG_MAX.
+    const long long current = intValue(), previous = atoll(_sent.c_str());
+    const uint64_t a = static_cast<uint64_t>(current), b = static_cast<uint64_t>(previous);
+    const uint64_t delta = current >= previous ? a - b : b - a;
+    // Порог в 2^64 и выше недостижим, его нельзя преобразовать в uint64_t.
+    return _deadband < 0x1p64 && delta >= static_cast<uint64_t>(ceil(_deadband));
+  }
+  if (_spec.type == iot::PropType::Float) {
     // значения уже округлены до decimals; допуск — чтобы 21.6 - 21.4 считалось ровно 0.2
     return fabs(floatValue() - atof(_sent.c_str())) + 1e-9 >= _deadband;
   }
