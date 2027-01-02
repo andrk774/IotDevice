@@ -1,6 +1,7 @@
 // Поведенческие тесты IotDevice: настоящий код SDK и настоящий PubSubClient против симулятора
 // (время, Wi-Fi, NVS, HTTP, поддельный MQTT-брокер, веб-сервер портала). make device
 #include <cstdio>
+#include <climits>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -759,7 +760,36 @@ static void testEnumProperty() {
   CHECK(mode.value() == "heat" && sim.last(T + "mode")->payload == "heat");
 }
 
+static void testIntegerDeadband() {
+  freshWorld();
+  provisionedNvs();
+  IotDevice dev("Тест", "1.0");
+  IotProperty& counter = dev.addInt("counter").deadband(1);
+  CHECK(startsOnline(dev));
+  constexpr long long big = 1LL << 53;
+  counter.setInt(big);
+  counter.setInt(big + 1);
+  CHECK(count(T + "counter") == 2 && sim.last(T + "counter")->payload == "9007199254740993");
+  counter.setInt(big);
+  CHECK(count(T + "counter") == 3);
+  counter.deadband(1.5).setInt(big + 1);
+  CHECK(count(T + "counter") == 3);
+  counter.setInt(big + 2);
+  CHECK(count(T + "counter") == 4);
+
+  counter.setInt(LLONG_MIN);
+  counter.deadband(0x1p63).setInt(-1);  // 2^63 - 1: на единицу меньше порога
+  CHECK(count(T + "counter") == 5);
+  counter.setInt(LLONG_MAX);
+  CHECK(count(T + "counter") == 6);
+  counter.deadband(0x1p64).setInt(LLONG_MIN);  // порог недостижим
+  CHECK(count(T + "counter") == 6);
+  counter.deadband(0x1p63).setInt(LLONG_MIN);
+  CHECK(count(T + "counter") == 7);
+}
+
 int main() {
+  testIntegerDeadband();
   testAuthRejectsOpenPortal();
   testConfigSingleRecord();
   testWifiFallback();
